@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mapa Visual — Crítica de Arte | Arte Contemporânea e Estética</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #FAFAF8;
+    color: #2C2C2A;
+    min-height: 100vh;
+    padding: 2rem 1rem;
+  }
+  header {
+    text-align: center;
+    margin-bottom: 2rem;
+  }
+  header h1 {
+    font-size: 1.25rem;
+    font-weight: 500;
+    color: #2C2C2A;
+    margin-bottom: 0.4rem;
+  }
+  header p {
+    font-size: 0.85rem;
+    color: #888780;
+  }
+  #legend {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 1.5rem;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: #5F5E5A;
+  }
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  #chart {
+    width: 100%;
+    max-width: 900px;
+    margin: 0 auto;
+    position: relative;
+  }
+  #tooltip {
+    display: none;
+    position: fixed;
+    background: #fff;
+    border: 0.5px solid #ccc;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    max-width: 250px;
+    pointer-events: none;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  }
+  #tooltip strong { display: block; margin-bottom: 4px; font-size: 13px; }
+  #tooltip span { color: #5F5E5A; font-size: 12px; line-height: 1.5; }
+  footer {
+    text-align: center;
+    margin-top: 2rem;
+    font-size: 12px;
+    color: #B4B2A9;
+  }
+  @media (max-width: 600px) {
+    header h1 { font-size: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Mapa Visual — Análise e Comparação de Crítica de Arte</h1>
+  <p>Disciplina: Arte Contemporânea e Estética &nbsp;·&nbsp; Passe o mouse sobre as bolhas para mais detalhes</p>
+</header>
+
+<div id="legend"></div>
+<div id="chart"></div>
+<div id="tooltip"><strong></strong><span></span></div>
+
+<footer>FAFICLA / PUC-SP &nbsp;·&nbsp; 2026</footer>
+
+<script>
+const categories = [
+  { id: 'artistas',   label: 'Artistas & obras',  color: '#AFA9EC', text: '#3C3489' },
+  { id: 'veiculos',   label: 'Veículos',           color: '#85B7EB', text: '#0C447C' },
+  { id: 'temas',      label: 'Temas',              color: '#F0997B', text: '#712B13' },
+  { id: 'estudantes', label: 'Estudantes',         color: '#5DCAA5', text: '#085041' },
+];
+
+const nodes = [
+  { id: 'vangogh',      label: 'Van Gogh',               cat: 'artistas',   r: 44, detail: 'Pós-impressionismo. O período amarelo em Arles (1888). Exposição "Yellow. Beyond Van Gogh\'s Color" no Van Gogh Museum, Amsterdam.' },
+  { id: 'debret',       label: 'Debret',                  cat: 'artistas',   r: 48, detail: 'Jean-Baptiste Debret (1768–1848). Dois artigos! Exposição "Debret em Questão" no Museu do Ipiranga (Fernanda / Jornal da USP e Eduardo / Veja SP).' },
+  { id: 'picasso',      label: 'Pablo Picasso',           cat: 'artistas',   r: 40, detail: 'Late Picasso (1963–1972). Exposição no Moderna Museet, Estocolmo. Obras antes subestimadas, reconhecidas como precursoras da pintura contemporânea.' },
+  { id: 'elainepessoa', label: 'Elaine Pessoa',           cat: 'artistas',   r: 36, detail: 'Artista visual brasileira. "Exploratorius" no MUHNAC, Lisboa. Fotografia, IA e colonialidade.' },
+  { id: 'temporada',    label: 'Temporada França-Brasil', cat: 'artistas',   r: 34, detail: 'Iniciativa cultural 2025, 200 anos de relações diplomáticas. Exposições, festivais e seminários em várias cidades brasileiras.' },
+  { id: 'bienalgaza',   label: 'Bienal de Gaza',          cat: 'artistas',   r: 38, detail: 'Criada em 2024. Pavilhão de Berlim, nov. 2025. Rede global de solidariedade, 33 artistas, espaços independentes.' },
+
+  { id: 'nyt',             label: 'New York Times',  cat: 'veiculos', r: 40, detail: '1 artigo: Van Gogh (Beatriz). Grande imprensa cultural internacional. Reportagem assinada por Nina Siegal.' },
+  { id: 'vejasp',          label: 'Veja SP',          cat: 'veiculos', r: 36, detail: '1 artigo: Debret no Museu do Ipiranga (Eduardo). Revista de grande circulação, caderno de cultura e lazer.' },
+  { id: 'jornalUSP',       label: 'Jornal da USP',   cat: 'veiculos', r: 36, detail: '1 artigo: Debret no Museu do Ipiranga (Fernanda). Veículo universitário de divulgação científica e cultural.' },
+  { id: 'celeste',         label: 'celeste.art.br',  cat: 'veiculos', r: 34, detail: '1 artigo: Bienal de Gaza (Carolina). Portal especializado em arte contemporânea, crítica engajada.' },
+  { id: 'artpil',          label: 'Artpil',           cat: 'veiculos', r: 34, detail: '1 artigo: Late Picasso (Giovanna). Portal fundado em 2017, foco em arte moderna e contemporânea, perfis de artistas, museus e galerias.' },
+  { id: 'artebrasileiros', label: 'Arte Brasileiros', cat: 'veiculos', r: 30, detail: '1 artigo: Temporada França-Brasil (Anna Sofia). Portal especializado em arte brasileira.' },
+  { id: 'publico',         label: 'Público',          cat: 'veiculos', r: 30, detail: '1 artigo: Elaine Pessoa / Exploratorius (Gustavo). Jornal de referência português.' },
+
+  { id: 'colonial',         label: 'Olhar colonial',            cat: 'temas', r: 42, detail: 'Tema central em 3 artigos: Debret, Elaine Pessoa e Temporada França-Brasil. A construção colonial da imagem e do território.' },
+  { id: 'releituras',       label: 'Releituras contemporâneas', cat: 'temas', r: 38, detail: 'Gê Viana, Denilson Baniwa, Rosana Paulino, Jaime Lauriano: 20 artistas revisitam Debret no Museu do Ipiranga.' },
+  { id: 'arteepolitica',    label: 'Arte & política',           cat: 'temas', r: 36, detail: 'Bienal de Gaza: arte autônoma fora do mercado. Autonomia vs. dependência — Mário Pedrosa vs. Clement Greenberg.' },
+  { id: 'diaspora',         label: 'Diáspora & memória',        cat: 'temas', r: 34, detail: 'Temporada França-Brasil, Édouard Glissant, Atlântico Negro. Debate transatlântico entre Brasil, França, África e Caribe.' },
+  { id: 'cor',              label: 'Cor & simbolismo',          cat: 'temas', r: 30, detail: 'Van Gogh e o amarelo: modernidade, espiritualidade e teoria das cores. Olafur Eliasson na mesma exposição.' },
+  { id: 'canonerevisitado', label: 'Cânone revisitado',         cat: 'temas', r: 30, detail: 'Late Picasso: obras tardias antes ignoradas, agora reconhecidas. Revisão crítica feminista e pós-colonial.' },
+  { id: 'ia',               label: 'IA & arquivo',              cat: 'temas', r: 28, detail: 'Elaine Pessoa: paralelo entre IA e gravuristas coloniais do séc. XIX — ambos mediam imagens sem estar no território.' },
+  { id: 'mercadoarte',      label: 'Mercado da arte',           cat: 'temas', r: 28, detail: 'Bienal de Gaza questiona a dependência da arte ao mercado e às fundações privadas ligadas a Israel.' },
+
+  { id: 'annasofia', label: 'Anna Sofia', cat: 'estudantes', r: 25, detail: 'Uma imersão multicultural (Temporada França-Brasil) — Arte Brasileiros' },
+  { id: 'beatriz',   label: 'Beatriz',    cat: 'estudantes', r: 25, detail: 'Van Gogh and the Meaning of Yellow — New York Times' },
+  { id: 'carolina',  label: 'Carolina',   cat: 'estudantes', r: 25, detail: 'Bienal de Gaza e a urgência de desnormalizar o genocídio — celeste.art.br' },
+  { id: 'eduardo',   label: 'Eduardo',    cat: 'estudantes', r: 25, detail: 'Debret no Museu do Ipiranga — Veja SP' },
+  { id: 'fernanda',  label: 'Fernanda',   cat: 'estudantes', r: 25, detail: 'Debret é revisitado em mostra provocativa no Museu do Ipiranga — Jornal da USP' },
+  { id: 'giovanna',  label: 'Giovanna',   cat: 'estudantes', r: 25, detail: 'Late Picasso — Artpil' },
+  { id: 'gustavo',   label: 'Gustavo',    cat: 'estudantes', r: 25, detail: 'Artista brasileira inaugura exposição sobre ciência, colonialismo e IA em Lisboa — Público (Portugal)' },
+];
+
+const catMap = Object.fromEntries(categories.map(c => [c.id, c]));
+
+// Legend
+document.getElementById('legend').innerHTML = categories.map(c =>
+  `<span class="legend-item"><span class="legend-dot" style="background:${c.color}"></span>${c.label}</span>`
+).join('');
+
+// SVG
+const container = document.getElementById('chart');
+const W = container.offsetWidth || 680;
+const H = Math.min(W * 0.85, 580);
+
+const svg = d3.select('#chart').append('svg')
+  .attr('viewBox', `0 0 ${W} ${H}`)
+  .attr('width', '100%');
+
+const cx = { artistas: W*.25, veiculos: W*.74, temas: W*.25, estudantes: W*.74 };
+const cy = { artistas: H*.27, veiculos: H*.27, temas: H*.75, estudantes: H*.75 };
+
+const scale = W / 680;
+nodes.forEach(n => {
+  n.rs = n.r * scale;
+  n.x = cx[n.cat] + (Math.random()-.5)*30;
+  n.y = cy[n.cat] + (Math.random()-.5)*30;
+});
+
+const sim = d3.forceSimulation(nodes)
+  .force('x', d3.forceX(d => cx[d.cat]).strength(0.18))
+  .force('y', d3.forceY(d => cy[d.cat]).strength(0.18))
+  .force('collide', d3.forceCollide(d => d.rs + 3).strength(0.92))
+  .force('charge', d3.forceManyBody().strength(-5))
+  .stop();
+for (let i = 0; i < 260; i++) sim.tick();
+
+// Quadrant labels
+[{x:W*.25,y:14,t:'ARTISTAS & OBRAS'},{x:W*.74,y:14,t:'VEÍCULOS'},
+ {x:W*.25,y:H*.51,t:'TEMAS'},{x:W*.74,y:H*.51,t:'ESTUDANTES'}]
+.forEach(l => svg.append('text').attr('x',l.x).attr('y',l.y)
+  .attr('text-anchor','middle').attr('font-size', Math.max(9, 11*scale))
+  .attr('letter-spacing','1.5').attr('fill','#888780')
+  .attr('font-family','system-ui,sans-serif').text(l.t));
+
+// Bubbles
+const bubbles = svg.selectAll('g.b').data(nodes).join('g').attr('class','b')
+  .attr('transform', d => `translate(${d.x},${d.y})`).style('cursor','pointer');
+
+bubbles.append('circle')
+  .attr('r', d => d.rs)
+  .attr('fill', d => catMap[d.cat].color)
+  .attr('stroke', d => catMap[d.cat].color)
+  .attr('stroke-width', 0.8).attr('opacity', 0.92);
+
+bubbles.each(function(d) {
+  const el = d3.select(this);
+  const words = d.label.split(' ');
+  let lines;
+  if (words.length <= 2 || d.rs >= 40*scale) lines = [d.label];
+  else { const m = Math.ceil(words.length/2); lines = [words.slice(0,m).join(' '), words.slice(m).join(' ')]; }
+  const fs = Math.max(9, (d.rs >= 40*scale ? 13 : d.rs >= 28*scale ? 12 : 11) * scale);
+  const lh = fs + 2.5;
+  const startY = -(lh*(lines.length-1))/2;
+  lines.forEach((line,i) => {
+    el.append('text').attr('text-anchor','middle').attr('y', startY + i*lh)
+      .attr('dy','0.35em').attr('font-size', fs).attr('font-weight','500')
+      .attr('fill', catMap[d.cat].text).attr('font-family','system-ui,sans-serif').text(line);
+  });
+});
+
+// Tooltip
+const tooltip = document.getElementById('tooltip');
+bubbles.on('mouseover', function(event, d) {
+  d3.select(this).select('circle').attr('opacity',1).attr('stroke-width',2);
+  tooltip.style.display = 'block';
+  tooltip.querySelector('strong').textContent = d.label;
+  tooltip.querySelector('span').textContent = d.detail;
+  tooltip.style.left = (event.clientX + 14) + 'px';
+  tooltip.style.top  = (event.clientY - 10) + 'px';
+}).on('mousemove', function(event) {
+  tooltip.style.left = (event.clientX + 14) + 'px';
+  tooltip.style.top  = (event.clientY - 10) + 'px';
+}).on('mouseout', function() {
+  d3.select(this).select('circle').attr('opacity',0.92).attr('stroke-width',0.8);
+  tooltip.style.display = 'none';
+});
+</script>
+</body>
+</html>
